@@ -1,0 +1,160 @@
+{
+  "collections": {
+    "meta": {
+      "joined_links": {
+        "DICjOKwFdOj6jOInzDAnYp": "120363411450968353@g.us",
+        "HiKCQDaNWXeFRERgZFQDEa": "120363146493532165@g.us",
+        "KKSAKtAIW4C7dC3ozzW54y": "120363409120673951@g.us"
+      },
+      "groups": [
+        "120363411450968353@g.us",
+        "120363146493532165@g.us",
+        "120363409120673951@g.us"
+      ]
+    },
+    "settings": {
+      "groups": {
+        "120363411450968353@g.us": {
+          "cadence": "semimonthly",
+          "deadline": "12:00",
+          "summary_time": "17:10"
+        },
+        "120363146493532165@g.us": {
+          "cadence": "semimonthly",
+          "deadline": "11:30",
+          "summary_time": "17:00"
+        },
+        "120363409120673951@g.us": {
+          "cadence": "semimonthly",
+          "deadline": "11:30"
+        }
+      }
+    },
+    "flags": {},
+    "reports": {
+      "2026-10-15": {
+        "120363146493532165@g.us": {
+          "273799987621927@lid": {
+            "name": "UJI1",
+            "text": "",
+            "time": "2026-10-16T00:50:26.032Z",
+            "late": false
+          },
+          "242120594071651@lid": {
+            "name": "PBS BRU",
+            "text": "",
+            "time": "2026-10-16T01:01:10.180Z",
+            "late": false
+          },
+          "165424993951812@lid": {
+            "name": "BSJ",
+            "text": "",
+            "time": "2026-10-16T01:16:17.685Z",
+            "late": false
+          },
+          "220147356795123@lid": {
+            "name": "PBS TRK",
+            "text": "",
+            "time": "2026-10-16T01:21:37.376Z",
+            "late": false
+          },
+          "147609486418131@lid": {
+            "name": "PBM 2",
+            "text": "",
+            "time": "2026-10-16T01:29:27.787Z",
+            "late": false
+          },
+          "65769572430042@lid": {
+            "name": "UNI 2 JAR",
+            "text": "",
+            "time": "2026-10-16T02:13:38.126Z",
+            "late": false
+          },
+          "10539983962296@lid": {
+            "name": "KNU2",
+            "text": "",
+            "time": "2026-10-16T02:37:41.495Z",
+            "late": false
+          },
+          "219567469158564@lid": {
+            "name": "KNU1",
+            "text": "",
+            "time": "2026-10-16T02:45:58.655Z",
+            "late": false
+          },
+          "35845914505432@lid": {
+            "name": "PNS",
+            "text": "",
+            "time": "2026-10-16T03:00:05.793Z",
+            "late": false
+          },
+          "73319755817109@lid": {
+            "name": "NSJ",
+            "text": "",
+            "time": "2026-10-16T00:00:00.000Z",
+            "late": false
+          },
+          "186654983720965@lid": {
+            "name": "BSJ 2",
+            "text": "",
+            "time": "2026-10-16T00:00:00.000Z",
+            "late": false
+          },
+          "133543434965089@lid": {
+            "name": "LIB",
+            "text": "",
+            "time": "2026-10-16T00:00:00.000Z",
+            "late": false
+          },
+          "39088715468884@lid": {
+            "name": "PIJ 1",
+            "text": "",
+            "time": "2026-10-16T00:00:00.000Z",
+            "late": false
+          },
+          "174539032019063@lid": {
+            "name": "PBJ 1",
+            "text": "",
+            "time": "2026-10-16T00:00:00.000Z",
+            "late": false
+          }
+        }
+      }
+    },
+    "names": {
+      "168363137470522@lid": "PBM 3 BTG",
+      "42378542989517@lid": "PBJ 2 LINA",
+      "147609486418131@lid": "PBM 2 DEA",
+      "174539032019063@lid": "PBJ 1 EKO",
+      "17137036955687@lid": "PBM 1 RISNA",
+      "242120594071651@lid": "BERAU SINDY",
+      "65769572430042@lid": "UNI JAR DESY",
+      "10539983962296@lid": "KNU 2 WONA",
+      "73319755817109@lid": "NSJ NANA",
+      "133543434965089@lid": "LIB RISKA",
+      "186654983720965@lid": "KTB RIZVA",
+      "169672800493569@lid": "PIJ 2 MARHOV",
+      "201519983014116@lid": "LIJ NON KAO TIARA",
+      "39088715468884@lid": "PIJ 1 MARILYN",
+      "165424993951812@lid": "BSJ MARISKA",
+      "233895396114524@lid": "BI LARAS",
+      "62449025863747@lid": "UNI HOR RENIA",
+      "122595630395557@lid": "SANGATTA LILYS",
+      "138087845916781@lid": "PNB VIITA",
+      "220147356795123@lid": "TARAKAN SHERELL",
+      "227792314724522@lid": "TSELOR SARAH",
+      "279933133815982@lid": "SNB VIVIT",
+      "50895832248543@lid": "PBJ 3 YUNIKE",
+      "14306552873063@lid": "CNS HENDRO",
+      "137202797392065@lid": "PBI NISA",
+      "35845914505432@lid": "PNS DESSY",
+      "204247287226396@lid": "8",
+      "219567469158564@lid": "KNU 1 & 3 MAULIDAH",
+      "273799987621927@lid": "UJI",
+      "95056367194249@lid": "Tim Willy",
+      "85955348291750@lid": "Willy Budiman",
+      "161852034146363@lid": "Burhan",
+      "109156644175938@lid": "GROGOT RINI"
+    }
+  }
+}

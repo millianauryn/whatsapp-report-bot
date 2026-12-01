@@ -2,12 +2,12 @@
 
 > Kembali ke [README utama](../README.md)
 
-Semua endpoint berjalan di port `health_port` (default `3000`). Jika `health_token` diisi di `config.json`, sertakan header `Authorization: Bearer <token>`.
+Semua endpoint berjalan di port `health_port` (default `3001`). Jika `health_token` diisi di `config.json`, sertakan header `Authorization: Bearer <token>`.
 
 ## GET /health — Status Bot
 
 ```bash
-curl -s http://localhost:3000/health
+curl -s http://localhost:3001/health
 ```
 
 Response:
@@ -18,9 +18,9 @@ Response:
   "uptime_ms": 123456,
   "last_message_ms": 1692600000000,
   "connection_lost_ms": null,
-  "groups_served": 2,
+  "groups_served": 3,
   "bot_jid": "6283164457305:5@s.whatsapp.net",
-  "timestamp": "2026-08-24T02:31:49.074Z"
+  "timestamp": "2026-11-02T02:31:49.074Z"
 }
 ```
 
@@ -30,12 +30,12 @@ Status: `healthy` / `degraded` / `offline`
 
 ```bash
 # Ganti 1 grup (tidak ganggu grup lain); clear flag reminder + summary grup itu
-curl -s -X POST http://localhost:3000/update-deadline \
+curl -s -X POST http://localhost:3001/update-deadline \
   -H "Content-Type: application/json" \
   -d '{"gid":"120363411450968353@g.us","deadline":"10:00"}'
 
 # Ganti SEMUA grup allowlist sekaligus; reset flags hari ini
-curl -s -X POST http://localhost:3000/update-deadline \
+curl -s -X POST http://localhost:3001/update-deadline \
   -H "Content-Type: application/json" \
   -d '{"deadline":"10:00"}'
 ```
@@ -48,12 +48,12 @@ Catatan:
 
 ```bash
 # Ganti summary satu grup; clear flag summary hari itu
-curl -s -X POST http://localhost:3000/set-group-summary-time \
+curl -s -X POST http://localhost:3001/set-group-summary-time \
   -H "Content-Type: application/json" \
   -d '{"gid":"120363411450968353@g.us","summary_time":"15:35"}'
 
 # Reset summary grup ke default 17:00
-curl -s -X POST http://localhost:3000/set-group-summary-time \
+curl -s -X POST http://localhost:3001/set-group-summary-time \
   -H "Content-Type: application/json" \
   -d '{"gid":"120363411450968353@g.us","summary_time":"17:00"}'
 ```
@@ -67,6 +67,10 @@ Catatan:
 ## Monitoring Pengiriman
 
 ```bash
+# Windows (NSSM logs)
+Get-Content logs\service.log -Tail 100 | Select-String "GID_GRUP|deadlineAlert|DM sent|Summary terkirim"
+
+# Linux (journalctl)
 journalctl -u whatsapp-report-bot -f --no-pager | grep --line-buffered -E "GID_GRUP|deadlineAlert|DM sent|Summary terkirim"
 
 # Log 30 detik terakhir
@@ -77,20 +81,20 @@ journalctl -u whatsapp-report-bot --since "30s ago" | grep -E "Checking|inWindow
 
 ```bash
 # ganti 1 grup (tidak ganggu lain)
-curl -s -X POST http://localhost:3000/update-deadline \
+curl -s -X POST http://localhost:3001/update-deadline \
   -H "Content-Type: application/json" \
   -d '{"gid":"120363411450968353@g.us","deadline":"10:00"}' | jq .
 
 # ganti semua grup allowlist
-curl -s -X POST http://localhost:3000/update-deadline \
+curl -s -X POST http://localhost:3001/update-deadline \
   -d '{"deadline":"10:00"}' | jq .
 
 # ganti summary 1 grup
-curl -s -X POST http://localhost:3000/set-group-summary-time \
+curl -s -X POST http://localhost:3001/set-group-summary-time \
   -H "Content-Type: application/json" \
   -d '{"gid":"120363411450968353@g.us","summary_time":"15:35"}' | jq .
 
 # verifikasi
-curl -s http://localhost:3000/health | jq .groups_served
-journalctl -u whatsapp-report-bot --since "30s ago" | grep "loaded groups"
+curl -s http://localhost:3001/health | jq .groups_served
+Get-Content logs\service.log -Tail 50 | Select-String "loaded groups"
 ```

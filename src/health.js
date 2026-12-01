@@ -119,14 +119,27 @@ function createHandler(sockGetter, groupsGetter) {
 }
 
 function start(sockGetter, groupsGetter) {
-  if (server) return server
+  if (server && server.listening) return Promise.resolve(server)
 
   const handler = createHandler(sockGetter, groupsGetter)
-  server = createServer(handler)
+  const newServer = createServer(handler)
 
   return new Promise((resolve, reject) => {
-    server.listen(HEALTH_PORT, HEALTH_HOST, (err) => {
-      if (err) return reject(err)
+    // Node's listen() callback never receives an error; failures arrive on 'error'.
+    // Tanpa listener ini, EADDRINUSE meledak jadi uncaught exception (lihat log lama).
+    const onStartupError = (err) => {
+      newServer.close()
+      if (err.code === 'EADDRINUSE' && server && server.listening) {
+        console.log(`[health] Server already listening on ${HEALTH_HOST}:${HEALTH_PORT}`)
+        return resolve(server)
+      }
+      reject(err)
+    }
+    newServer.once('error', onStartupError)
+    newServer.listen(HEALTH_PORT, HEALTH_HOST, () => {
+      newServer.removeListener('error', onStartupError)
+      newServer.on('error', (err) => console.error(`[health] server error: ${err.message}`))
+      server = newServer
       console.log(`[health] HTTP server listening on ${HEALTH_HOST}:${HEALTH_PORT}`)
       resolve(server)
     })

@@ -5,7 +5,7 @@
 # Simpan 7 hari terakhir, hapus yang lebih lama.
 set -euo pipefail
 
-DIR="/home/hidup-mulyono/whatsapp-report-bot"
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$DIR/backups"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 KEEP=7

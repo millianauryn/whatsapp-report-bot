@@ -1,0 +1,9 @@
+# Backup data bot laporan WhatsApp (WSL2 user unit)
+# Control: systemctl --user start whatsapp-report-backup.service
+# Timer: systemctl --user enable --now whatsapp-report-backup.timer
+[Unit]
+Description=Backup data bot laporan WhatsApp (data.json + auth_info)
+
+[Service]
+Type=oneshot
+ExecStart=__PROJECT_DIR__/backup.sh

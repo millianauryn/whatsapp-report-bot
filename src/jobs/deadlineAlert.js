@@ -1,4 +1,4 @@
-import { groupMeta, botJidOf, nonReporters, sendText, sendMention, memberParticipants, reportListLines, getBotIdentifiers } from '../bot.js'
+import { groupMeta, nonReporters, sendText, reportListLines, getBotIdentifiers } from '../bot.js'
 import { getSummaryTime } from '../time.js'
 
 function recapLines(state, done, due, db, header, cadenceLabel, doneLabel = 'Sudah lapor', botIdentifiers = {}) {
@@ -63,31 +63,35 @@ export default {
       let meta
       try {
         meta = await groupMeta(sockObj, gid)
-      } catch {
+      } catch (err) {
+        console.error(`[deadlineAlert] Metadata gagal ${gid}, summary dilewati:`, err?.message)
         continue
       }
 
+      // Input manual current period disimpan di key periodId sama, sehingga ikut summary.
       const reports = db.get('reports', state.periodId, {})[gid] || {}
-      const due = nonReporters(myJid, meta, reports, botLid)
-      const memberIds = new Set(memberParticipants(meta, myJid, botLid).map((p) => p.id))
+      
+      // Summary kumulatif: semua laporan dari periode mulai hingga hari ini
+      const periodStartDay = state.periodStart ? time.dayKey(new Date(state.periodStart)) : 0
       const done = Object.entries(reports)
-        .filter(([jid]) => memberIds.has(jid))
-        .map(([, r]) => r)
+        .map(([jid, r]) => ({ jid, ...r }))
+        .filter((r) => {
+          if (!r.time) return false
+          const rDay = time.dayKey(new Date(r.time))
+          return rDay >= periodStartDay && rDay <= day
+        })
 
-      // Kunci flag SEBELUM mengirim: kegagalan di tengah tidak akan mengirim ulang.
-      flags[event.flag] = true
-      db.set('flags', state.periodId, flags)
+      // Hitung siapa yang belum lapor berdasarkan laporan di periode (bukan filter per-hari)
+      const due = nonReporters(myJid, meta, reports, botLid)
+
+      // Kunci flag setelah kirim sukses: gagal kirim bisa coba lagi dalam window 1 menit.
       console.log(`[deadlineAlert] ${event.type} ${gid} periode ${state.periodId}`)
 
       const header = event.type === 'final'
         ? `*Summary Terakhir - ${state.periodLabel}*`
         : `*Summary Harian ${time.formatDateLabel(now)} - ${state.periodLabel}*`
-      // Summary harian 17:00 = check otomatis per hari: hanya laporan HARI ITU yang ditampilkan.
       const isDaily = event.type === 'summary'
-      const doneList = isDaily
-        ? done.filter((r) => r.time && time.dayKey(new Date(r.time)) === day)
-        : done
-      const lines = recapLines(state, doneList, due, db, header, cadenceLabel, isDaily ? 'Sudah lapor hari ini' : undefined, { pn: myJid, lid: botLid })
+      const lines = recapLines(state, done, due, db, header, cadenceLabel, isDaily ? 'Sudah lapor hari ini' : undefined, { pn: myJid, lid: botLid })
       if (event.type === 'final') {
         lines.push('', 'Periode berakhir malam ini (24:00 WITA).')
         // Cari jadwal berikutnya dari akhir periode (karena saat ini masih di hari terakhir)
@@ -97,6 +101,8 @@ export default {
       try {
         // Check otomatis = list saja, tanpa mention.
         await sendText(sockObj, gid, lines.join('\n'))
+        flags[event.flag] = true
+        db.set('flags', state.periodId, flags)
       } catch (err) {
         console.error(`[deadlineAlert] Gagal kirim summary di ${gid}:`, err?.message)
       }

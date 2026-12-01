@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -48,6 +48,29 @@ test('restart data: isi file lama tetap setelah load() baru', () => {
   const raw = JSON.parse(readFileSync(process.env.BOT_DATA_FILE, 'utf8'))
   assert.ok(prev.length > 0)
   assert.deepEqual(raw.collections, JSON.parse(prev).collections)
+})
+
+test('load: file rusak -> disimpan sebagai .corrupt, tidak pernah ditimpa', () => {
+  const f = process.env.BOT_DATA_FILE
+  const good = readFileSync(f, 'utf8')
+  const broken = '{"collections": {rusak tanpa penutup'
+  writeFileSync(f, broken)
+  load()
+  const corrupts = readdirSync(dir).filter((n) => n.startsWith('data.json.corrupt-'))
+  assert.equal(corrupts.length, 1)
+  assert.equal(readFileSync(path.join(dir, corrupts[0]), 'utf8'), broken)
+  assert.equal(readFileSync(f, 'utf8'), broken) // load() tidak menimpa file rusak
+  writeFileSync(f, good) // pulihkan untuk test berikutnya
+  load()
+})
+
+test('save: versi sebelumnya tersimpan di .prev untuk pemulihan salah-timpa', () => {
+  set('names', 'prev-test@s.whatsapp.net', 'A')
+  set('names', 'prev-test@s.whatsapp.net', 'B')
+  const prev = JSON.parse(readFileSync(`${process.env.BOT_DATA_FILE}.prev`, 'utf8'))
+  assert.equal(prev.collections.names['prev-test@s.whatsapp.net'], 'A')
+  const cur = JSON.parse(readFileSync(process.env.BOT_DATA_FILE, 'utf8'))
+  assert.equal(cur.collections.names['prev-test@s.whatsapp.net'], 'B')
 })
 
 test.after(() => rmSync(dir, { recursive: true, force: true }))

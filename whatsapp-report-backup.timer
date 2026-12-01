@@ -1,3 +1,6 @@
+# Backup harian bot laporan WhatsApp (tiap hari 00:00 WITA)
+# Control: sudo systemctl enable --now|disable --now whatsapp-report-backup.timer | systemctl list-timers | journalctl -u whatsapp-report-backup
+# After edit: sudo systemctl daemon-reload && sudo systemctl restart whatsapp-report-backup.timer
 [Unit]
 Description=Backup harian bot laporan WhatsApp (tiap hari 00:00 WITA)
 

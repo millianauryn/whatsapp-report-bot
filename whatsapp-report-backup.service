@@ -1,7 +1,10 @@
+# Backup data bot laporan WhatsApp (data.json + auth_info)
+# Control: sudo systemctl start whatsapp-report-backup.service (manual run) | sudo systemctl status whatsapp-report-backup
+# Timer control: sudo systemctl enable --now|disable --now whatsapp-report-backup.timer | systemctl list-timers | journalctl -u whatsapp-report-backup
 [Unit]
 Description=Backup data bot laporan WhatsApp (data.json + auth_info)
 After=network.target
 
 [Service]
 Type=oneshot
-ExecStart=/home/hidup-mulyono/whatsapp-report-bot/backup.sh
+ExecStart=%h/whatsapp-report-bot/backup.sh

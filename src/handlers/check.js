@@ -1,4 +1,4 @@
-import { reply, groupMeta, botJidOf, nonReporters, sendText, memberParticipants, reportListLines, getBotIdentifiers } from '../bot.js'
+import { reply, groupMeta, nonReporters, sendText, memberParticipants, reportListLines, getBotIdentifiers } from '../bot.js'
 import { config } from '../config.js'
 
 export default [
@@ -11,11 +11,9 @@ export default [
       const centerGroup = config.manual_lapor_group
       const isCenterGroup = m.isGroup && m.jid === centerGroup
 
-      // Jika dari grup center: periksa SEMUA grup terdaftar
-      // Jika dari grup lain: periksa HANYA grup tersebut
-      // Jika dari DM: periksa SEMUA grup
+      // Dapatkan daftar grup yang akan dilayani
       const allGroups = db.get('meta', 'groups', [])
-      const groupIds = isCenterGroup 
+      const groupIds = isCenterGroup
         ? allGroups
         : (m.isGroup ? [m.jid] : allGroups)
 
@@ -26,25 +24,62 @@ export default [
       const { pn: myJid, lid: botLid } = getBotIdentifiers(sock)
       const parts = []
 
+      // === PATH 1: Grup center — cek jadwal sebelum fetch metadata ===
+      if (isCenterGroup) {
+        const schedule = time.groupSchedule(centerGroup)
+        const state = time.scheduleState(now, schedule)
+        // Jika periode belum terbuka (dari config), kirim pesan singkat dan RETURN.
+        // Ini menghindari groupMeta fetch yang bisa corrupt Baileys session.
+        if (!state) {
+          const next = time.nextPeriodInfo(now, schedule)
+          return reply(sock, m, `Periode belum dibuka. Jadwal berikutnya: ${next.periodLabel} (tenggat ${next.deadlineText} WITA).`)
+        }
+        // Periode sudah terbuka: lanjutkan ke fetch metadata & recap di bawah.
+        // Fall through ke PATH 2.
+      }
+
+      // === PATH 2: Loop tiap grup (center atau per-grup) ===
       for (const gid of groupIds) {
         let meta = null
         try {
           meta = await groupMeta(sock, gid, true)
         } catch (e) {
-          // Fallback jika gagal fetch metadata grup
-          meta = { subject: gid, participants: [] }
+          // gagal ambil metadata grup — kirim recap jadwal saja (tanpa daftar nama),
+          // hindari Baileys fetchPrivacySettings yang corak session.
+          const schedule = time.groupSchedule(gid)
+          const state = time.scheduleState(now, schedule)
+          const lines = []
+          const groupTitle = meta?.subject ? `${meta.subject} (${gid.split('@')[0]})` : gid
+          lines.push(`*📋 Grup: ${groupTitle}*`)
+          lines.push('')
+          if (!state) {
+            const next = time.nextPeriodInfo(now, schedule)
+            lines.push(`*Cek Laporan - ${time.describeSchedule(schedule)}*`)
+            lines.push(next
+              ? `Periode belum dibuka. Jadwal berikutnya: ${next.periodLabel} (tenggat ${next.deadlineText} WITA).`
+              : 'Periode belum dibuka. Cek jadwal dengan !check.')
+            parts.push({ gid, lines })
+            continue
+          }
+          lines.push(`*Cek Laporan - Periode ${state.periodLabel}*`)
+          lines.push(`Jadwal: ${time.describeSchedule(schedule)}`)
+          lines.push(`Tenggat: ${state.deadlineText} WITA`)
+          lines.push('')
+          lines.push(`Sudah lapor (0):  -`)
+          lines.push(`Belum lapor (0):  -`)
+          parts.push({ gid, lines })
+          continue
         }
 
         const schedule = time.groupSchedule(gid)
         const state = time.scheduleState(now, schedule)
-        const lines = []
-        
-        const groupTitle = meta?.subject ? `${meta.subject} (${gid.split('@')[0]})` : gid
-        lines.push(`*📋 Grup: ${groupTitle}*`)
-        lines.push('')
 
         if (!state) {
           const next = time.nextPeriodInfo(now, schedule)
+          const lines = []
+          const groupTitle = meta?.subject ? `${meta.subject} (${gid.split('@')[0]})` : gid
+          lines.push(`*📋 Grup: ${groupTitle}*`)
+          lines.push('')
           lines.push(`*Cek Laporan - ${time.describeSchedule(schedule)}*`)
           lines.push(next
             ? `Periode belum dibuka. Jadwal berikutnya: ${next.periodLabel} (tenggat ${next.deadlineText} WITA).`
@@ -55,14 +90,21 @@ export default [
 
         const reports = db.get('reports', state.periodId, {})[gid] || {}
         const due = meta ? nonReporters(myJid, meta, reports, botLid) : []
-        
-        // Ambil semua yang sudah lapor dari database (termasuk input manual)
-        const done = Object.entries(reports).map(([jid, r]) => ({
-          jid,
-          name: r.name || db.get('names', jid, '') || jid.split('@')[0],
-          late: r.late
-        }))
 
+        // Sama seperti reminder: hanya hitung laporan dari anggota aktif.
+        const memberIds = meta ? new Set(memberParticipants(meta, myJid, botLid).map((p) => p.id)) : null
+        const done = Object.entries(reports)
+          .filter(([jid]) => !memberIds || memberIds.has(jid))
+          .map(([jid, r]) => ({
+            jid,
+            name: r.name || db.get('names', jid, '') || jid.split('@')[0],
+            late: r.late
+          }))
+
+        const lines = []
+        const groupTitle = meta?.subject ? `${meta.subject} (${gid.split('@')[0]})` : gid
+        lines.push(`*📋 Grup: ${groupTitle}*`)
+        lines.push('')
         lines.push(`*Cek Laporan - Periode ${state.periodLabel}*`)
         lines.push(`Jadwal: ${time.describeSchedule(schedule)}`)
         lines.push(`Tenggat: ${state.deadlineText} WITA`)

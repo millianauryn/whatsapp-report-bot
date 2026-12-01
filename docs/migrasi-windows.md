@@ -5,10 +5,10 @@
 Arsitektur yang didukung panduan ini:
 
 ```
-NORMAL   : Windows Server = UTAMA (NSSM service jalan 24/7)
+NORMAL   : Windows Server = UTAMA (NSSM service jalan 24/7 + Task Scheduler boot)
            Linux          = STANDBY DINGIN (systemd disabled, tidak jalan)
 
-FAILOVER : Stop Windows → salin data.json + auth_info dari Windows ke Linux
+FAILOVER : Stop Windows NSSM → salin data.json + auth_info ke Linux
            → start systemd di Linux → selesai
 FAILBACK : kebalikannya (stop Linux → salin data kembali → start service Windows)
 ```
@@ -86,16 +86,16 @@ PowerShell **as Administrator**, dari folder `windows\`:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install-service.ps1 `
-    -ProjectDir C:\bot\whatsapp-report-bot -Port 3000 -OpenFirewall
+    -ProjectDir C:\bot\whatsapp-report-bot -Port 3001 -OpenFirewall
 ```
 
-Script akan: registrasi service `WhatsAppReportBot` → auto-start saat boot → auto-restart saat crash (jeda 10 detik) → log ke `logs\service.log` (rotasi 10 MB) → buka firewall TCP 3000 → jalankan service.
+Script akan: registrasi service `WhatsAppReportBot` → auto-start saat boot → auto-restart saat crash (jeda 10 detik) → log ke `logs\service.log` (rotasi 10 MB) → buka firewall TCP 3001 → set env `BOT_HEALTH_PORT=3001` → jalankan service.
 
 ### F. Verifikasi
 
 ```powershell
 nssm status WhatsAppReportBot                 # SERVICE_RUNNING
-Invoke-RestMethod http://localhost:3000/health
+Invoke-RestMethod http://localhost:3001/health
 Get-Content logs\service.log -Tail 20         # lihat log bot
 ```
 
@@ -175,7 +175,7 @@ Catatan: `auth_info/` dan `data.json` sengaja TIDAK masuk git — keduanya rahas
 1. Di Windows: `nssm stop WhatsAppReportBot`
 2. Salin **data terbaru dari Windows ke Linux**: `data.json` + `auth_info\` (seluruh isinya) — timpa yang lama di Linux
 3. Di Linux: `sudo systemctl start whatsapp-report-bot`
-4. Verifikasi: `curl http://localhost:3000/health`
+4. Verifikasi: `curl http://localhost:3001/health`
 
 ### Failback: kembali ke Windows
 
@@ -208,7 +208,7 @@ Uji manual sekali dulu: `.\backup.ps1` → hasil di `backups\report-bot-*.zip`.
 
 | Gejala | Penyebab & Solusi |
 |---|---|
-| `/health` tak bisa diakses dari komputer lain | Firewall: pastikan `-OpenFirewall` dipakai atau rule inbound TCP 3000 ada (`Get-NetFirewallRule "*WhatsApp*"`) |
+| `/health` tak bisa diakses dari komputer lain | Firewall: pastikan `-OpenFirewall` dipakai atau rule inbound TCP 3001 ada (`Get-NetFirewallRule "*WhatsApp*"`) |
 | Bot tiba-tiba mati tanpa jejak | Defender/AV memblokir node/Baileys → tambah exclusion folder proyek; cek `logs\service-error.log` dan Event Viewer |
 | `replaced` di log | Ada instance lain dengan nomor sama (Linux nyala? konsol manual?) — matikan satu |
 | Setelah reboot service tidak jalan | `nssm status WhatsAppReportBot`; pastikan Start = `SERVICE_AUTO_START`; cek path di `nssm dump WhatsAppReportBot` |

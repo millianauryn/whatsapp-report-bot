@@ -23,6 +23,7 @@ async function submitOne(sock, msg, { db, time }, gid) {
   if (existing) return { ok: false, reason: 'duplicate' }
 
   const parsed = parseLapor(msg.args)
+  if (!parsed) return { ok: false, reason: 'invalid' }
   const late = false
 
   reports[msg.sender] = {
@@ -86,6 +87,25 @@ export default [
         await sendText(sock, botJid, `Laporan diterima, terima kasih ${res.name}!`)
         if (res.pushName && res.name.toLowerCase() !== res.pushName.toLowerCase()) {
           await sendText(sock, botJid, `\n\n(Catatan: nama tidak sama dengan nama WhatsApp kamu "${res.pushName}". Laporan tetap dicatat.)`)
+        }
+
+        // === KIRIM LOG KE DATA CENTER GROUP ===
+        const centerGroup = config.manual_lapor_group
+        if (centerGroup && centerGroup !== m.jid) {
+          try {
+            let groupTitle = m.jid
+            try {
+              const meta = await groupMeta(sock, m.jid)
+              if (meta?.subject) groupTitle = meta.subject
+            } catch {}
+            await sendText(
+              sock,
+              centerGroup,
+              `📝 *[LOG LAPOR BARU]*\n👤 *Nama:* ${res.name}\n👥 *Grup:* ${groupTitle}\n🆔 *LID/JID:* ${m.sender}\n⏰ *Waktu:* ${new Date().toISOString()}`
+            )
+          } catch (err) {
+            console.error('[log] Gagal kirim log ke center group:', err?.message)
+          }
         }
 
         // Balasan di GRUP DIAKTIFKAN TIDAK (silent)

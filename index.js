@@ -1,3 +1,11 @@
+process.on('uncaughtException', (err) => {
+  console.error('[FATAL] Uncaught exception:', err?.message || err)
+})
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[WARN] Unhandled rejection:', reason)
+})
+
 import qrcode from 'qrcode-terminal'
 import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import { config } from './src/config.js'
@@ -42,10 +50,15 @@ async function main() {
 
       // Start health server after bot is connected
       healthServer.setWaConnected(true)
-      await healthServer.start(
-        () => botHandle.getSock(),
-        () => db.get('meta', 'groups', [])
-      )
+      // Health server opsional: port bentrok tidak boleh mematikan koneksi WhatsApp.
+      try {
+        await healthServer.start(
+          () => botHandle.getSock(),
+          () => db.get('meta', 'groups', [])
+        )
+      } catch (err) {
+        console.error('[health] Gagal start (bot tetap jalan):', err?.message)
+      }
     },
     onMessage: async (sock, m) => {
       if (!m.message) return
@@ -94,6 +107,7 @@ async function main() {
       const [word, ...args] = rest.split(/\s+/)
       const cmd = commands.get(word.toLowerCase())
       if (!cmd) return
+      console.log(`[cmd] "${word}" dari ${sender} di ${jid}`)
 
       const msg = {
         jid,
@@ -116,16 +130,13 @@ async function main() {
           console.error(`[cmd] "${cmd.name}" error:`, err?.message)
           await safeReply(sock, msg, `Terjadi kesalahan: ${err?.message}`)
         }
+      }).catch((err) => {
+        console.error(`[cmd] "${cmd.name}" error:`, err?.message)
       })
     },
-    onConnectionUpdate: (update) => {
-      if (update.connection === 'open') {
-        healthServer.setWaConnected(true)
-        console.log('[health] WhatsApp connected')
-      } else if (update.connection === 'close') {
-        healthServer.setWaConnected(false)
-        console.log('[health] WhatsApp disconnected:', update.lastDisconnect?.error?.message || 'unknown')
-      }
+    onLoggedOut: () => {
+      healthServer.setWaConnected(false)
+      console.log('[health] WhatsApp logged out')
     }
   })
 

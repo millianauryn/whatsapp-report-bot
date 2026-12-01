@@ -6,13 +6,19 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/*.test.js\"",
+    "pm2": "pm2 start ecosystem.config.cjs",
+    "pm2:stop": "pm2 stop whatsapp-report-bot",
+    "pm2:restart": "pm2 restart whatsapp-report-bot",
+    "pm2:logs": "pm2 logs whatsapp-report-bot",
+    "pm2:monit": "pm2 monit"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "pm2": "^7.1.2",
     "qrcode-terminal": "^0.12.0"
   }
 }

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
 import { makeSock, makeMsg, findSent, textsTo, G1, G2, ADMIN, MEMBER_A, MEMBER_B, cleanup } from './helpers.js'
 import { jobs, commands } from '../src/registry.js'
 import * as db from '../src/db.js'
@@ -314,13 +315,18 @@ test('!check saat gap 2xsebulan: info jadwal berikutnya', async () => {
 
 // ================= ketahanan data =================
 
-test('db: data.json korup -> tidak crash, file ditulis ulang valid', () => {
+test('db: data.json korup -> tidak crash, file rusak dipertahankan (bukan ditimpa)', () => {
   db.set('test', 'x', 1)
   const file = process.env.BOT_DATA_FILE
-  writeFileSync(file, '{korup!!!', 'utf8')
+  const broken = '{korup!!!'
+  writeFileSync(file, broken, 'utf8')
   db.load()
-  assert.equal(db.get('test', 'x', null), 1, 'data lama tidak hilang')
-  assert.equal(JSON.parse(readFileSync(file, 'utf8')).collections.test.x, 1, 'file valid kembali')
+  assert.equal(db.get('test', 'x', null), 1, 'data di memori tidak hilang')
+  assert.equal(readFileSync(file, 'utf8'), broken, 'load() tidak menimpa file rusak')
+  const corrupts = readdirSync(path.dirname(file)).filter((n) => n.includes('.corrupt-'))
+  assert.ok(corrupts.length >= 1, 'salinan .corrupt tersedia untuk pemulihan')
+  db.set('test', 'x', 2) // save berikutnya menulis file valid kembali
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).collections.test.x, 2, 'file valid kembali')
   db.del('test', 'x')
 })
 // ================= paritas jam summary: semua cadence rantai sama =================

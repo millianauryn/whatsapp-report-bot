@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, renameSync } from 'node:fs'
+import { readFileSync, writeFileSync, renameSync, copyFileSync } from 'node:fs'
 import { config } from './config.js'
 
 const data = { collections: {} }
@@ -11,13 +11,19 @@ export function load() {
   try {
     const raw = JSON.parse(readFileSync(dataFile(), 'utf8'))
     if (raw && raw.collections) Object.assign(data.collections, raw.collections)
-  } catch {
-    save()
+  } catch (err) {
+    if (err?.code === 'ENOENT') return save() // file belum ada: buat kosong (run pertama)
+    // File rusak jangan pernah ditimpa oleh data kosong: simpan bukti, mulai kosong, operator pulihkan manual.
+    const bad = `${dataFile()}.corrupt-${Date.now()}`
+    try { copyFileSync(dataFile(), bad) } catch {}
+    console.error(`[db] ${dataFile()} tidak terbaca (${err?.message}). Salinan di ${bad}; mulai dengan data kosong.`)
   }
 }
 
 export function save() {
   const tmp = `${dataFile()}.tmp`
+  // Versi sebelumnya disimpan dulu: salah-timpa (file diedit luar / instance basi) masih bisa dipulihkan.
+  try { copyFileSync(dataFile(), `${dataFile()}.prev`) } catch {}
   writeFileSync(tmp, JSON.stringify(data, null, 2))
   renameSync(tmp, dataFile())
 }

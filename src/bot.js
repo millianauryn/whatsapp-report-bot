@@ -1,6 +1,7 @@
 import makeWASocket, { DisconnectReason } from '@whiskeysockets/baileys'
 import { useEncryptedAuthState } from './authState.js'
 import path from 'node:path'
+import { existsSync, unlinkSync } from 'node:fs'
 import { config } from './config.js'
 import * as db from './db.js'
 
@@ -194,11 +195,22 @@ export async function sendMention(sock, jid, text, mentionJids, quoted) {
 }
 
 export async function reply(sock, m, text) {
-  await sendText(sock, m.jid, text, m)
+  // Quote basi (takeover device 27) bikin klien buang pesan walau server ACK.
+  // Kirim polos tanpa quote agar selalu tampil.
+  await sendText(sock, m.jid, text)
 }
 
 export function extractText(m) {
-  const msg = m.message || {}
+  let msg = m.message || {}
+  // Unwrap ephemeral / view-once / edited wrappers (WA group messages often wrapped).
+  for (let i = 0; i < 5; i++) {
+    if (!msg || typeof msg !== 'object') break
+    if (msg.ephemeralMessage?.message) { msg = msg.ephemeralMessage.message; continue }
+    if (msg.viewOnceMessage?.message) { msg = msg.viewOnceMessage.message; continue }
+    if (msg.viewOnceMessageV2?.message) { msg = msg.viewOnceMessageV2.message; continue }
+    if (msg.documentWithCaptionMessage?.message) { msg = msg.documentWithCaptionMessage.message; continue }
+    break
+  }
   for (const t of ['conversation', 'extendedTextMessage', 'imageMessage', 'videoMessage']) {
     const v = msg[t]
     if (t === 'conversation' && typeof v === 'string') return v.trim()
@@ -218,11 +230,12 @@ export async function createBot(handlers) {
 
   async function connect() {
     const { state, saveCreds } = await useEncryptedAuthState(authDir)
-    sock = makeWASocket({ auth: state, markOnlineOnConnect: false })
+    sock = makeWASocket({ auth: state, markOnlineOnConnect: false, printQRInTerminal: true })
 
     sock.ev.on('creds.update', saveCreds)
 
     sock.ev.on('connection.update', (u) => {
+      handlers.onConnectionUpdate?.(u)
       if (u.qr) {
         attempts = 0
         handlers.onQr?.(u.qr)
@@ -238,9 +251,15 @@ export async function createBot(handlers) {
         if (stopped) return
         if (code === DisconnectReason.loggedOut) {
           console.log('[bot] Nomor ini sudah logout dari WhatsApp Web. Scan ulang QR dibutuhkan.')
-          return handlers.onLoggedOut?.()
+          handlers.onLoggedOut?.()
+          // Kredensial mati harus dibersihkan, kalau tidak connect() selalu gagal tanpa pernah memunculkan QR baru.
+          for (const f of ['session.enc', 'auth.key']) {
+            try { unlinkSync(path.join(authDir, f)) } catch {}
+          }
+          setTimeout(connect, 1_000)
+          return
         }
-        const delay = Math.min(30_000, 1_500 * 2 ** Math.min(attempts, 6))
+        const delay = Math.min(300_000, 30_000 * 2 ** Math.min(attempts, 4))
         attempts += 1
         console.log(`[bot] Koneksi tertutup (${code}${reason ? ` - ${reason}` : ''}).`)
         console.log(`[bot] Mencoba lagi dalam ${Math.round(delay / 1000)} detik...`)
@@ -251,7 +270,8 @@ export async function createBot(handlers) {
     sock.ev.on('messages.upsert', ({ messages, type }) => {
       if (type !== 'notify') return
       for (const m of messages) {
-        if (m.key?.fromMe || !m.message) continue
+        if (!m.message) continue
+        // fromMe allowed: onMessage filters own non-command replies itself.
         try {
           handlers.onMessage?.(sock, m)
         } catch (err) {

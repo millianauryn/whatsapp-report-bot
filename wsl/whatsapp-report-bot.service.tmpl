@@ -1,0 +1,17 @@
+# WhatsApp Report Bot (WSL2 user unit)
+# Control: systemctl --user start|stop|restart|status|enable --now whatsapp-report-bot
+# Logs: journalctl --user -u whatsapp-report-bot -f
+[Unit]
+Description=WhatsApp Report Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=__PROJECT_DIR__
+ExecStart=/usr/bin/node index.js
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

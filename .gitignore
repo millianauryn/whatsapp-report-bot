@@ -5,4 +5,5 @@ data.json
 data.json.tmp
 
 *.log
+logs/
 backups/

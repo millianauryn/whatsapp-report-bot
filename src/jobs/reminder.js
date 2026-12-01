@@ -1,4 +1,4 @@
-import { groupMeta, botJidOf, nonReporters, sendText, getBotIdentifiers, reportListLines, memberParticipants } from '../bot.js'
+import { groupMeta, nonReporters, sendText, getBotIdentifiers, reportListLines, memberParticipants } from '../bot.js'
   import { getReminderMode } from '../time.js'
 
   /**
@@ -26,8 +26,10 @@ import { groupMeta, botJidOf, nonReporters, sendText, getBotIdentifiers, reportL
 
         const t = now.getTime()
         const reminderMode = time.getReminderMode(schedule, config)
+        // Windows/PM2 can delay one scheduler tick during startup or reconnect.
+        // Keep deadline reminder eligible for five minutes so short delays do not lose event.
         const inWindow = reminderMode === 'at_deadline'
-          ? (t >= state.instant && t < state.instant + 60_000)
+          ? (t >= state.instant && t < state.instant + 5 * 60_000)
           : (t >= state.instant - config.reminder_minutes_before * 60_000 && t < state.instant)
         console.log(`[reminder] Checking ${gid}: mode=${reminderMode}, inWindow=${inWindow}, deadline=${state.deadlineText} now=${new Date(t).toISOString()} instant=${new Date(state.instant).toISOString()}`)
         if (!inWindow) continue
@@ -35,20 +37,24 @@ import { groupMeta, botJidOf, nonReporters, sendText, getBotIdentifiers, reportL
         let meta
         try {
           meta = await groupMeta(sockObj, gid)
-        } catch {
+        } catch (err) {
+          console.error(`[reminder] Metadata gagal ${gid}:`, err?.message)
           continue
         }
 
         const reports = db.get('reports', state.periodId, {})[gid] || {}
         const due = nonReporters(myJid, meta, reports, botLid)
         console.log(`[reminder] ${gid}: ${due.length} users due:`, due.map(p => p.id))
-        if (due.length === 0) continue
+        if (due.length === 0) {
+          console.log(`[reminder] Tidak ada anggota tertunda ${gid}; flag tidak dibuat`)
+          continue
+        }
 
         // Get member IDs for filtering done
         const memberIds = new Set(memberParticipants(meta, myJid).map((p) => p.id))
         const done = Object.entries(reports)
           .filter(([jid]) => memberIds.has(jid))
-          .map(([, r]) => r)
+          .map(([jid, r]) => ({ jid, name: r.name || db.get('names', jid, '') || jid.split('@')[0] }))
 
         // Send group summary
         try {

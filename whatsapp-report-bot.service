@@ -1,3 +1,7 @@
+# WhatsApp Report Bot
+# Control: sudo systemctl start|stop|restart|status|enable --now whatsapp-report-bot
+# Logs: journalctl -u whatsapp-report-bot -f
+# After edit: sudo systemctl daemon-reload && sudo systemctl restart whatsapp-report-bot
 [Unit]
 Description=WhatsApp Report Bot
 After=network-online.target
@@ -5,7 +9,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/home/hidup-mulyono/whatsapp-report-bot
+WorkingDirectory=%h/whatsapp-report-bot
 ExecStart=/usr/bin/node index.js
 Restart=always
 RestartSec=10
