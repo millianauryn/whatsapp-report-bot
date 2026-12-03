@@ -42,7 +42,13 @@ export default [
       for (const gid of groupIds) {
         let meta = null
         try {
-          meta = await groupMeta(sock, gid, true)
+          const metaPromise = groupMeta(sock, gid, true)
+          meta = await Promise.race([
+            metaPromise,
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error(`groupMeta timeout for ${gid}`)), 3000)
+            )
+          ])
         } catch (e) {
           // gagal ambil metadata grup — kirim recap jadwal saja (tanpa daftar nama),
           // hindari Baileys fetchPrivacySettings yang corak session.

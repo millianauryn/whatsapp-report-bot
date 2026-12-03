@@ -2,7 +2,7 @@
   "deadline": "11:30",
   "timezone": "Asia/Makassar",
   "reminder_minutes_before": 60,
-  "check_interval_seconds": 30,
+  "check_interval_seconds": 300,
   "exclude_admins": false,
   "allowed_group_links": [
     "https://chat.whatsapp.com/DICjOKwFdOj6jOInzDAnYp",

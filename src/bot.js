@@ -227,6 +227,34 @@ export async function createBot(handlers) {
   let stopped = false
   let attempts = 0
   const authDir = path.join(process.cwd(), config.auth_dir)
+  
+  // Akumulator write untuk batching db.save (hindari I/O disk berlebihan)
+  const writeAccumulator = {
+    reports: {},
+    names: {}
+  }
+  let writeTimer = null
+  
+  function flushWrites() {
+    // Terapkan laporan yang terkumpulkan ke data db
+    if (writeAccumulator.reports) {
+      for (const [periodId, byGroup] of Object.entries(writeAccumulator.reports)) {
+        db.set('reports', periodId, byGroup)
+      }
+      writeAccumulator.reports = {}
+    }
+    if (writeAccumulator.names) {
+      for (const [jid, name] of Object.entries(writeAccumulator.names)) {
+        db.set('names', jid, name)
+      }
+      writeAccumulator.names = {}
+    }
+    // Jadwikan flush berikutnya
+    writeTimer = setTimeout(flushWrites, 5_000)
+  }
+  
+  // Mulai timer flush setiap 5 detik
+  writeTimer = setTimeout(flushWrites, 5_000)
 
   async function connect() {
     const { state, saveCreds } = await useEncryptedAuthState(authDir)
@@ -252,6 +280,8 @@ export async function createBot(handlers) {
         if (code === DisconnectReason.loggedOut) {
           console.log('[bot] Nomor ini sudah logout dari WhatsApp Web. Scan ulang QR dibutuhkan.')
           handlers.onLoggedOut?.()
+          // Simpan kredensial sebelum cleanup (hindera state rusak pada crash paksa)
+          try { saveCreds() } catch {}
           // Kredensial mati harus dibersihkan, kalau tidak connect() selalu gagal tanpa pernah memunculkan QR baru.
           for (const f of ['session.enc', 'auth.key']) {
             try { unlinkSync(path.join(authDir, f)) } catch {}

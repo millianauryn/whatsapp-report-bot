@@ -4,6 +4,39 @@ import { config } from '../config.js'
 const USAGE = '!lapor <nama>'
 const EXAMPLE = 'Contoh: !lapor PBJ budi'
 
+// Akumulator write untuk batching db.save antar perintah !lapor
+const writeAccumulator = {
+  reports: {},
+  names: {}
+}
+
+/** Waktu terakhir flush accumulator (setiap 5 detik) */
+let lastFlush = Date.now()
+
+/** Flush akumulator ke database secara berkala */
+function flushAccumulator() {
+  const now = Date.now()
+  if (now - lastFlush >= 5_000) {
+    // Terapkan laporan yang terkumpulkan
+    if (writeAccumulator.reports) {
+      for (const [periodId, byGroup] of Object.entries(writeAccumulator.reports)) {
+        db.set('reports', periodId, byGroup)
+      }
+      writeAccumulator.reports = {}
+    }
+    if (writeAccumulator.names) {
+      for (const [jid, name] of Object.entries(writeAccumulator.names)) {
+        db.set('names', jid, name)
+      }
+      writeAccumulator.names = {}
+    }
+    lastFlush = Date.now()
+  }
+  setTimeout(flushAccumulator, 1_000)
+}
+// Mulai flush timer
+flushAccumulator()
+
 /** Nama saja. */
 export function parseLapor(text) {
   const name = text.trim()
@@ -11,7 +44,7 @@ export function parseLapor(text) {
   return { name, detail: '' }
 }
 
-async function submitOne(sock, msg, { db, time }, gid) {
+async function submitOne(sock, msg, { db, time }, gid, accumulator) {
   const now = new Date()
   const schedule = time.groupSchedule(gid)
   const state = time.scheduleState(now, schedule)
@@ -32,9 +65,17 @@ async function submitOne(sock, msg, { db, time }, gid) {
     time: now.toISOString(),
     late,
   }
-  db.set('reports', state.periodId, byGroup)
-  if (!db.get('names', msg.sender, '')) {
-    db.set('names', msg.sender, parsed.name)
+  // Akumulasi write ke accumulator (jika ada) atau langsung ke db
+  if (accumulator) {
+    accumulator.reports[state.periodId] = byGroup
+    if (!accumulator.names[msg.sender]) {
+      accumulator.names[msg.sender] = parsed.name
+    }
+  } else {
+    db.set('reports', state.periodId, byGroup)
+    if (!db.get('names', msg.sender, '')) {
+      db.set('names', msg.sender, parsed.name)
+    }
   }
   return { ok: true, state, late, name: parsed.name, pushName: msg.pushName }
 }
@@ -49,13 +90,25 @@ export default [
 
       // === MASUK GRUP ===
       if (m.isGroup) {
+        // Hitung jadwal terlebih dahulu (akan dipakai untuk duplikat + cycle check)
+        const now = new Date()
+        const schedule = time.groupSchedule(m.jid)
+        const state = time.scheduleState(now, schedule)
+
+        // Pemeriksaan duplikat: cek terlebih dahulu sebelum branching admin/cycle
+        if (state) {
+          const byGroup = db.get('reports', state.periodId, {})
+          const groupReports = byGroup[m.jid] || (byGroup[m.jid] = {})
+          if (groupReports[m.sender]) {
+            // Sudah lapor di periode ini — diam di group
+            return
+          }
+        }
+
         // Cek apakah pengirim admin grup
         const isBotAdmin = await isController(sock, db.get('meta', 'groups', []), m.sender)
         if (!isBotAdmin) {
           // Bukan admin grup — cek cycle semimonthly
-          const now = new Date()
-          const schedule = time.groupSchedule(m.jid)
-          const state = time.scheduleState(now, schedule)
           if (!state) {
             // Di luar cycle 1-4 & 15-18 -> notifikasi tapi izinkan lapor
             return reply(sock, m, `⏸️ Bot sedang tidak aktif di luar cycle semimonthly.\nCycle aktif: hari 1-4 & 15-18 setiap bulan. Laporan tetap bisa dikirim.`)
@@ -70,8 +123,8 @@ export default [
           return
         }
 
-        // Jalankan submit laporan
-        const res = await submitOne(sock, m, ctx, m.jid)
+        // Jalankan submit laporan dengan accumulator untuk batching writes
+        const res = await submitOne(sock, m, ctx, m.jid, writeAccumulator)
 
         // Jika gagal (duplikat) -> diam total, kirim ke owner bot saja
         if (!res.ok) {
@@ -124,7 +177,7 @@ export default [
           return // format salah, diam
         }
 
-        const res = await submitOne(sock, m, ctx, m.jid)
+        const res = await submitOne(sock, m, ctx, m.jid, writeAccumulator)
         if (!res.ok) {
           if (res.reason === 'duplicate') {
             return // duplicate, diam

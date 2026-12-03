@@ -17,8 +17,8 @@
     "node": ">=18"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "^7.0.0-rc14",
-    "pm2": "^7.1.2",
+    "@whiskeysockets/baileys": "^7.0.0",
+    "pm2": "^6.0.14",
     "qrcode-terminal": "^0.12.0"
   }
 }

@@ -30,15 +30,25 @@ function decrypt(b64, key) {
   return JSON.parse(data.toString('utf8'))
 }
 
-/** Kunci 32 byte: buat otomatis bila belum ada (mode 600), di dalam folder auth. */
+/** Kunci 32 byte: buat otomatis bila belum ada (mode 600), di dalam folder auth.
+ * *Catatan:* Mode 600 di Unix tidak dipaksa oleh NTFS di Windows — file bisa
+ * dibaca oleh semua pengguna di mesin. Gunakan Windows ACLs (cacls/PowerShell Set-Acl)
+ * untuk perlindungan penuh di sistem ber-Windows.
+ */
 function ensureKey(authDir) {
   mkdirSync(authDir, { recursive: true, mode: 0o700 })
   chmodSync(authDir, 0o700)
   const keyFile = path.join(authDir, KEY_FILE)
-  if (existsSync(keyFile)) return readFileSync(keyFile)
+  if (existsSync(keyFile)) {
+    const ts = new Date().toLocaleTimeString()
+    console.log(`[auth:${ts}] Kunci session sudah ada: ${keyFile} (tidak dibuat ulang)`)
+    return readFileSync(keyFile)
+  }
+  const ts = new Date().toLocaleTimeString()
   const key = crypto.randomBytes(32)
   writeFileSync(keyFile, key, { mode: 0o600 })
-  console.log(`[auth] Kunci sesi dibuat: ${keyFile} (mode 600)`)
+  console.log(`[auth:${ts}] Kunci session DIBUAT BARU: ${keyFile} (bot baru di-start)`)
+  console.log(`[auth:${ts}]  call stack: ${new Error().stack?.split('\\n').slice(0,6).join(' | ')}`)
   return key
 }
 

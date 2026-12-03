@@ -21,11 +21,18 @@ export function load() {
 }
 
 export function save() {
+  const lockFile = dataFile() + '.lock'
+  // Cek apakah save sedang berjalan oleh instance lain
+  try { if (existsSync(lockFile)) { console.log('[db] Save skipped: previous save still in progress'); return } } catch {}
+  // Tandai bahwa save sedang berjalan
+  try { writeFileSync(lockFile, '', { mode: 0o600 }) } catch {}
   const tmp = `${dataFile()}.tmp`
   // Versi sebelumnya disimpan dulu: salah-timpa (file diedit luar / instance basi) masih bisa dipulihkan.
   try { copyFileSync(dataFile(), `${dataFile()}.prev`) } catch {}
   writeFileSync(tmp, JSON.stringify(data, null, 2))
   renameSync(tmp, dataFile())
+  // Hapus lock file
+  try { unlinkSync(lockFile) } catch {}
 }
 
 function col(name) {
